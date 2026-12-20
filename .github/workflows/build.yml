@@ -32,12 +32,16 @@ jobs:
         run: |
           mkdir -p "${{ github.workspace }}/binpkgs"
           docker run --rm --privileged \
-            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
+              cp -a /portage/* /etc/portage/
               emerge-webrsync
+              eselect profile set default/linux/amd64/23.0/desktop/systemd
+              getuto
+
               emerge --oneshot --getbinpkgonly app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
               emaint sync -r cosmic-overlay
@@ -76,12 +80,16 @@ jobs:
         run: |
           mkdir -p "${{ github.workspace }}/out-kernel"
           docker run --rm --privileged \
-            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
             -v "${{ github.workspace }}/out-kernel:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
+              cp -a /portage/* /etc/portage/
               emerge-webrsync
+              eselect profile set default/linux/amd64/23.0/desktop/systemd
+              getuto
+
               emerge --getbinpkgonly -u sys-devel/clang sys-devel/lld || true
               PKGDIR=/out emerge --buildpkg --usepkg --oneshot sys-kernel/gentoo-kernel
             '
@@ -115,12 +123,16 @@ jobs:
         run: |
           mkdir -p "${{ github.workspace }}/out-firefox"
           docker run --rm --privileged \
-            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
             -v "${{ github.workspace }}/out-firefox:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
+              cp -a /portage/* /etc/portage/
               emerge-webrsync
+              eselect profile set default/linux/amd64/23.0/desktop/systemd
+              getuto
+
               emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
               emerge --usepkgonly --onlydeps www-client/firefox || emerge --usepkg --onlydeps www-client/firefox
               PKGDIR=/out emerge --buildpkg --nodeps www-client/firefox
