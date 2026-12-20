@@ -1,0 +1,22 @@
+# Local flags
+COMMON_FLAGS="-O3 -march=znver2 -pipe -flto=auto"
+CFLAGS="${COMMON_FLAGS}"
+CXXFLAGS="${COMMON_FLAGS}"
+FCFLAGS="${COMMON_FLAGS}"
+FFLAGS="${COMMON_FLAGS}"
+RUSTFLAGS="-C target-cpu=znver2 -C opt-level=3"
+LDFLAGS="${LDFLAGS} -Wl,-O2 -Wl,--as-needed -fuse-ld=mold"
+
+EMERGE_DEFAULT_OPTS="--getbinpkgonly --with-bdeps=n"
+FEATURES="binpkg-multi-instance binpkg-request-signature getbinpkg"
+BINPKG_FORMAT="gpkg"
+PKGDIR="/var/cache/binpkgs"
+
+# Hardware
+VIDEO_CARDS="amdgpu radeonsi"
+INPUT_DEVICES="libinput"
+CPU_FLAGS_X86="aes avx avx2 f16c fma3 mmx mmxext pclmul popcnt rdrand sha sse sse2 sse3 sse4_1 sse4_2 sse4a ssse3"
+
+USE="wayland X pipewire vulkan vaapi lto pgo systemd dbus udev networkmanager bluetooth -kde -qt5 -qt6 -tracker -eds -telemetry"
+
+ACCEPT_LICENSE="*"
