@@ -22,12 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Free disk space & add swap
+      - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
-          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 
       - name: Build base @world
         run: |
@@ -105,7 +104,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
-          sudo fallocate -l 12G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 
       - name: Download base binpkgs
         uses: actions/download-artifact@v4
