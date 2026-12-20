@@ -1,0 +1,160 @@
+name: GenPad Updates
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'portage/**'
+      - 'world'
+      - '.github/workflows/gentoo-binhost.yml'
+  schedule:
+    - cron: '30 20 * * 1'
+
+permissions:
+  contents: write
+
+env:
+  STAGE3_IMAGE: gentoo/stage3:amd64-systemd
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space & add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
+          sudo apt-get clean
+          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+      - name: Build base @world
+        run: |
+          mkdir -p "${{ github.workspace }}/binpkgs"
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
+            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
+            "${STAGE3_IMAGE}" \
+            bash -euo pipefail -c '
+              emerge-webrsync
+              emerge --oneshot --getbinpkgonly app-eselect/eselect-repository dev-vcs/git
+              eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
+              emaint sync -r cosmic-overlay
+
+              # Pull prebuilt toolchain from Gentoo x86-64-v3 binhost
+              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
+
+              # Build base @world with znver2 + LTO
+              emerge --buildpkg --usepkg -uDN \
+                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox" \
+                @world
+
+              emaint binhost --fix
+            '
+
+      - name: Upload base binpkgs
+        uses: actions/upload-artifact@v4
+        with:
+          name: binpkgs-base
+          path: binpkgs/
+          retention-days: 1
+
+  kernel:
+    needs: base
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download base binpkgs
+        uses: actions/download-artifact@v4
+        with:
+          name: binpkgs-base
+          path: ${{ github.workspace }}/binpkgs
+
+      - name: Build gentoo-kernel
+        run: |
+          mkdir -p "${{ github.workspace }}/out-kernel"
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
+            -v "${{ github.workspace }}/out-kernel:/out" \
+            "${STAGE3_IMAGE}" \
+            bash -euo pipefail -c '
+              emerge-webrsync
+              emerge --getbinpkgonly -u sys-devel/clang sys-devel/lld || true
+              PKGDIR=/out emerge --buildpkg --usepkg --oneshot sys-kernel/gentoo-kernel
+            '
+
+      - name: Upload kernel binpkg
+        uses: actions/upload-artifact@v4
+        with:
+          name: binpkgs-kernel
+          path: out-kernel/
+          retention-days: 1
+
+  firefox:
+    needs: base
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
+          sudo apt-get clean
+          sudo fallocate -l 12G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+      - name: Download base binpkgs
+        uses: actions/download-artifact@v4
+        with:
+          name: binpkgs-base
+          path: ${{ github.workspace }}/binpkgs
+
+      - name: Build firefox
+        run: |
+          mkdir -p "${{ github.workspace }}/out-firefox"
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}/portage:/etc/portage:ro" \
+            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
+            -v "${{ github.workspace }}/out-firefox:/out" \
+            "${STAGE3_IMAGE}" \
+            bash -euo pipefail -c '
+              emerge-webrsync
+              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
+              emerge --usepkgonly --onlydeps www-client/firefox || emerge --usepkg --onlydeps www-client/firefox
+              PKGDIR=/out emerge --buildpkg --nodeps www-client/firefox
+            '
+
+      - name: Upload firefox binpkg
+        uses: actions/upload-artifact@v4
+        with:
+          name: binpkgs-firefox
+          path: out-firefox/
+          retention-days: 1
+
+  publish:
+    needs: [base, kernel, firefox]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all binpkg artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ github.workspace }}/artifacts
+          merge-multiple: true
+
+      - name: Rebuild unified Packages index
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/artifacts:/var/cache/binpkgs" \
+            "${STAGE3_IMAGE}" \
+            emaint binhost --fix
+
+      - name: Publish atomic GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          make_latest: true
+          files: artifacts/**/*
