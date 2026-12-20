@@ -42,7 +42,7 @@ jobs:
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
 
-              emerge --oneshot --getbinpkgonly app-eselect/eselect-repository dev-vcs/git
+              emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
               emaint sync -r cosmic-overlay
 
