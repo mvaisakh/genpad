@@ -50,9 +50,13 @@ jobs:
               emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
 
               # Build base @world with znver2 + LTO
-              emerge --buildpkg --usepkg -uDN \
+              emerge --buildpkg --usepkg -uDN --jobs=1 \
                 --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox" \
-                @world
+                @world || {
+                  echo "=== COSMIC BUILD ERROR ==="
+                  tail -n 80 /var/tmp/portage/cosmic-base/cosmic-idle-1.12.0/temp/build.log || true
+                  exit 1
+                }
 
               emaint binhost --fix
             '
