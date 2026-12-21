@@ -162,7 +162,7 @@ jobs:
           BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*firefox*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
-            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
+            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             -v "${{ github.workspace }}/out-firefox:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
