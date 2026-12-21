@@ -19,6 +19,8 @@ env:
 jobs:
   base:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -28,9 +30,20 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
-      - name: Build base @world
+      - name: Seed binpkg cache from previous release
         run: |
           mkdir -p "${{ github.workspace }}/binpkgs"
+          gh release download latest \
+            --repo "${{ github.repository }}" \
+            --dir "${{ github.workspace }}/binpkgs" \
+            --clobber || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build base @world
+        id: build
+        run: |
+          BEFORE=$(find "${{ github.workspace }}/binpkgs" -name '*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
@@ -49,7 +62,7 @@ jobs:
               # Pull prebuilt toolchain from Gentoo x86-64-v3 binhost
               emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
 
-              # Build base @world with znver2 + LTO
+              # Build base @world with znver2 + LTO (reuses unchanged binpkgs)
               emerge --buildpkg --usepkg -uDN --jobs=1 \
                 --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox" \
                 @world || {
@@ -60,6 +73,12 @@ jobs:
 
               emaint binhost --fix
             '
+          AFTER=$(find "${{ github.workspace }}/binpkgs" -name '*.gpkg.tar' | sort | sha256sum)
+          if [ "$BEFORE" != "$AFTER" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload base binpkgs
         uses: actions/upload-artifact@v4
@@ -71,6 +90,8 @@ jobs:
   kernel:
     needs: base
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -80,9 +101,11 @@ jobs:
           name: binpkgs-base
           path: ${{ github.workspace }}/binpkgs
 
-      - name: Build gentoo-kernel
+      - name: Build gentoo-kernel (skip if already up to date)
+        id: build
         run: |
           mkdir -p "${{ github.workspace }}/out-kernel"
+          BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*gentoo-kernel*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
@@ -97,8 +120,15 @@ jobs:
               emerge --getbinpkgonly -u sys-devel/clang sys-devel/lld || true
               PKGDIR=/out emerge --buildpkg --usepkg --oneshot sys-kernel/gentoo-kernel
             '
+          if [ -n "$(find "${{ github.workspace }}/out-kernel" -name '*.gpkg.tar' -print -quit)" ]; then
+            AFTER=$(find "${{ github.workspace }}/out-kernel" -path '*gentoo-kernel*.gpkg.tar' | sort | sha256sum)
+            [ "$BEFORE" != "$AFTER" ] && echo "changed=true" >> "$GITHUB_OUTPUT" || echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload kernel binpkg
+        if: steps.build.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: binpkgs-kernel
@@ -108,6 +138,8 @@ jobs:
   firefox:
     needs: base
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -123,9 +155,11 @@ jobs:
           name: binpkgs-base
           path: ${{ github.workspace }}/binpkgs
 
-      - name: Build firefox
+      - name: Build firefox (skip if already up to date)
+        id: build
         run: |
           mkdir -p "${{ github.workspace }}/out-firefox"
+          BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*firefox*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
@@ -139,10 +173,17 @@ jobs:
 
               emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
               emerge --usepkgonly --onlydeps www-client/firefox || emerge --usepkg --onlydeps www-client/firefox
-              PKGDIR=/out emerge --buildpkg --nodeps www-client/firefox
+              PKGDIR=/out emerge --buildpkg --usepkg --nodeps www-client/firefox
             '
+          if [ -n "$(find "${{ github.workspace }}/out-firefox" -name '*.gpkg.tar' -print -quit)" ]; then
+            AFTER=$(find "${{ github.workspace }}/out-firefox" -path '*firefox*.gpkg.tar' | sort | sha256sum)
+            [ "$BEFORE" != "$AFTER" ] && echo "changed=true" >> "$GITHUB_OUTPUT" || echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload firefox binpkg
+        if: steps.build.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: binpkgs-firefox
@@ -151,6 +192,7 @@ jobs:
 
   publish:
     needs: [base, kernel, firefox]
+    if: needs.base.outputs.changed == 'true' || needs.kernel.outputs.changed == 'true' || needs.firefox.outputs.changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download all binpkg artifacts
