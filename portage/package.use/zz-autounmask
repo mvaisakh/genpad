@@ -1,0 +1,4 @@
+media-libs/libpulse X
+media-plugins/alsa-plugins pulseaudio
+media-video/ffmpeg opus vpx
+sys-libs/minizip-ng compat

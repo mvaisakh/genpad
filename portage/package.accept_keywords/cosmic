@@ -1,1 +1,3 @@
-cosmic-base/* ~amd64
+cosmic-base/*
+cosmic-de/*
+cosmic-utils/*
