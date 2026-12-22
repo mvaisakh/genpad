@@ -33,7 +33,7 @@ jobs:
       - name: Seed binpkg cache from previous release
         run: |
           mkdir -p "${{ github.workspace }}/binpkgs"
-          gh release download latest \
+          gh release download \
             --repo "${{ github.repository }}" \
             --dir "${{ github.workspace }}/binpkgs" \
             --clobber || true
@@ -108,7 +108,7 @@ jobs:
           BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*gentoo-kernel*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
-            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs:ro" \
+            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             -v "${{ github.workspace }}/out-kernel:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
@@ -208,9 +208,22 @@ jobs:
             "${STAGE3_IMAGE}" \
             emaint binhost --fix
 
-      - name: Publish atomic GitHub Release (latest)
+      - name: Generate dated tag
+        id: tag
+        run: echo "name=binhost-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish atomic dated GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "GenPad Binhost (${{ steps.tag.outputs.name }})"
           make_latest: true
           files: artifacts/**/*
+
+      - name: Prune old releases (keep last 3)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "${{ github.repository }}" --limit 20 --json tagName \
+            --jq '.[].tagName' | grep '^binhost-' | tail -n +4 | \
+            xargs -r -I {} gh release delete {} --repo "${{ github.repository }}" --yes --cleanup-tag
