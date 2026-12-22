@@ -51,7 +51,7 @@ jobs:
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
-              rm -f /etc/portage/binrepos.conf/genpad.conf
+              rm -f /etc/portage/binrepos.conf/binhosts.conf
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
@@ -114,7 +114,7 @@ jobs:
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
-              rm -f /etc/portage/binrepos.conf/genpad.conf
+              rm -f /etc/portage/binrepos.conf/binhosts.conf
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
@@ -169,7 +169,7 @@ jobs:
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
-              rm -f /etc/portage/binrepos.conf/genpad.conf
+              rm -f /etc/portage/binrepos.conf/binhosts.conf
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
