@@ -130,8 +130,9 @@ jobs:
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
-              mkdir -p /etc/portage/package.use
+              mkdir -p /etc/portage/package.use /etc/kernel
               echo "sys-kernel/linux-firmware -initramfs -dist-kernel" >> /etc/portage/package.use/ci-overrides
+              echo "layout=none" > /etc/kernel/install.conf
               export INSTALLKERNEL="true"
 
               emerge-webrsync
