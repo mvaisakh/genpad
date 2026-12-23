@@ -53,10 +53,10 @@ jobs:
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               mkdir -p /etc/portage/package.use /etc/kernel
-              cat <<'EOF' >> /etc/portage/package.use/ci-overrides
-sys-kernel/linux-firmware -initramfs -dist-kernel
-sys-kernel/installkernel -efistub -systemd
-EOF
+              printf "%s\n" \
+                "sys-kernel/linux-firmware -initramfs -dist-kernel" \
+                "sys-kernel/installkernel -efistub -systemd" \
+                >> /etc/portage/package.use/ci-overrides
               echo "layout=none" > /etc/kernel/install.conf
               export KERNEL_INSTALL_LAYOUT="none"
               export INSTALLKERNEL="true"
@@ -136,10 +136,10 @@ EOF
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               mkdir -p /etc/portage/package.use /etc/kernel
-              cat <<'EOF' >> /etc/portage/package.use/ci-overrides
-sys-kernel/linux-firmware -initramfs -dist-kernel
-sys-kernel/installkernel -efistub -systemd
-EOF
+              printf "%s\n" \
+                "sys-kernel/linux-firmware -initramfs -dist-kernel" \
+                "sys-kernel/installkernel -efistub -systemd" \
+                >> /etc/portage/package.use/ci-overrides
               echo "layout=none" > /etc/kernel/install.conf
               export KERNEL_INSTALL_LAYOUT="none"
               export INSTALLKERNEL="true"
