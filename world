@@ -18,6 +18,7 @@ net-misc/dhcpcd
 net-misc/networkmanager
 sys-apps/fwupd
 sys-apps/mlocate
+sys-auth/fprintd
 sys-block/io-scheduler-udev-rules
 sys-boot/efibootmgr
 sys-firmware/sof-firmware
