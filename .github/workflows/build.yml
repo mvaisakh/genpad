@@ -63,14 +63,10 @@ jobs:
               # Pull prebuilt toolchain from Gentoo x86-64-v3 binhost
               emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
 
-              # Build base @world with znver2 + LTO (reuses unchanged binpkgs)
-              emerge --buildpkg --usepkg -uDN --jobs=1 \
-                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox" \
-                @world || {
-                  echo "=== COSMIC BUILD ERROR ==="
-                  tail -n 80 /var/tmp/portage/cosmic-base/cosmic-idle-1.12.0/temp/build.log || true
-                  exit 1
-                }
+              # Build base @world with znver2 + LTO (excludes heavy parallel matrix packages)
+              emerge --buildpkg --usepkg -uDN --jobs=2 --load-average=4 \
+                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
+                @world
 
               emaint binhost --fix
             '
@@ -88,60 +84,21 @@ jobs:
           path: binpkgs/
           retention-days: 1
 
-  kernel:
+  heavy:
     needs: base
     runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.build.outputs.changed }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download base binpkgs
-        uses: actions/download-artifact@v4
-        with:
-          name: binpkgs-base
-          path: ${{ github.workspace }}/binpkgs
-
-      - name: Build gentoo-kernel (skip if already up to date)
-        id: build
-        run: |
-          mkdir -p "${{ github.workspace }}/out-kernel"
-          BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*gentoo-kernel*.gpkg.tar' | sort | sha256sum)
-          docker run --rm --privileged \
-            -v "${{ github.workspace }}/portage:/portage:ro" \
-            -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
-            -v "${{ github.workspace }}/out-kernel:/out" \
-            "${STAGE3_IMAGE}" \
-            bash -euo pipefail -c '
-              cp -a /portage/* /etc/portage/
-              rm -f /etc/portage/binrepos.conf/binhosts.conf
-              emerge-webrsync
-              eselect profile set default/linux/amd64/23.0/desktop/systemd
-              getuto
-
-              emerge --getbinpkgonly -u sys-devel/clang sys-devel/lld || true
-              PKGDIR=/out emerge --buildpkg --usepkg --oneshot sys-kernel/gentoo-kernel
-            '
-          if [ -n "$(find "${{ github.workspace }}/out-kernel" -name '*.gpkg.tar' -print -quit)" ]; then
-            AFTER=$(find "${{ github.workspace }}/out-kernel" -path '*gentoo-kernel*.gpkg.tar' | sort | sha256sum)
-            [ "$BEFORE" != "$AFTER" ] && echo "changed=true" >> "$GITHUB_OUTPUT" || echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload kernel binpkg
-        if: steps.build.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: binpkgs-kernel
-          path: out-kernel/
-          retention-days: 1
-
-  firefox:
-    needs: base
-    runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.build.outputs.changed }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: kernel
+            pkgs: sys-kernel/gentoo-kernel
+          - name: firefox
+            pkgs: www-client/firefox
+          - name: telegram
+            pkgs: net-im/telegram-desktop
+          - name: cosmic
+            pkgs: cosmic-base/*
     steps:
       - uses: actions/checkout@v4
 
@@ -157,15 +114,14 @@ jobs:
           name: binpkgs-base
           path: ${{ github.workspace }}/binpkgs
 
-      - name: Build firefox (skip if already up to date)
-        id: build
+      - name: Build ${{ matrix.name }}
         run: |
-          mkdir -p "${{ github.workspace }}/out-firefox"
-          BEFORE=$(find "${{ github.workspace }}/binpkgs" -path '*firefox*.gpkg.tar' | sort | sha256sum)
+          mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
+            -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
-            -v "${{ github.workspace }}/out-firefox:/out" \
+            -v "${{ github.workspace }}/out-${{ matrix.name }}:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
@@ -174,28 +130,35 @@ jobs:
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
 
-              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
-              emerge --usepkgonly --onlydeps www-client/firefox || emerge --usepkg --onlydeps www-client/firefox
-              PKGDIR=/out emerge --buildpkg --usepkg --nodeps www-client/firefox
-            '
-          if [ -n "$(find "${{ github.workspace }}/out-firefox" -name '*.gpkg.tar' -print -quit)" ]; then
-            AFTER=$(find "${{ github.workspace }}/out-firefox" -path '*firefox*.gpkg.tar' | sort | sha256sum)
-            [ "$BEFORE" != "$AFTER" ] && echo "changed=true" >> "$GITHUB_OUTPUT" || echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
+              emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
+              eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
+              emaint sync -r cosmic-overlay
 
-      - name: Upload firefox binpkg
-        if: steps.build.outputs.changed == 'true'
+              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
+
+              if [ "${{ matrix.name }}" = "cosmic" ]; then
+                PKGS=$(grep "^cosmic-" /var/lib/portage/world | tr "\n" " ")
+              else
+                PKGS="${{ matrix.pkgs }}"
+              fi
+
+              if [ -n "$PKGS" ]; then
+                emerge --usepkgonly --onlydeps $PKGS || emerge --usepkg --onlydeps $PKGS
+                PKGDIR=/out emerge --buildpkg --usepkg --jobs=2 --load-average=4 $PKGS
+              fi
+            '
+
+      - name: Upload ${{ matrix.name }} binpkgs
+        if: always() && hashFiles(format('out-{0}/**/*.gpkg.tar', matrix.name)) != ''
         uses: actions/upload-artifact@v4
         with:
-          name: binpkgs-firefox
-          path: out-firefox/
+          name: binpkgs-${{ matrix.name }}
+          path: out-${{ matrix.name }}/
           retention-days: 1
 
   publish:
-    needs: [base, kernel, firefox]
-    if: needs.base.outputs.changed == 'true' || needs.kernel.outputs.changed == 'true' || needs.firefox.outputs.changed == 'true'
+    needs: [base, heavy]
+    if: always() && needs.base.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download all binpkg artifacts
