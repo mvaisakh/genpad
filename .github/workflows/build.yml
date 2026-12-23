@@ -52,8 +52,13 @@ jobs:
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
-              mkdir -p /etc/portage/package.use
-              echo "sys-kernel/linux-firmware -initramfs -dist-kernel" >> /etc/portage/package.use/ci-overrides
+              mkdir -p /etc/portage/package.use /etc/kernel
+              cat <<'EOF' >> /etc/portage/package.use/ci-overrides
+sys-kernel/linux-firmware -initramfs -dist-kernel
+sys-kernel/installkernel -efistub -systemd
+EOF
+              echo "layout=none" > /etc/kernel/install.conf
+              export KERNEL_INSTALL_LAYOUT="none"
               export INSTALLKERNEL="true"
 
               emerge-webrsync
@@ -131,8 +136,12 @@ jobs:
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               mkdir -p /etc/portage/package.use /etc/kernel
-              echo "sys-kernel/linux-firmware -initramfs -dist-kernel" >> /etc/portage/package.use/ci-overrides
+              cat <<'EOF' >> /etc/portage/package.use/ci-overrides
+sys-kernel/linux-firmware -initramfs -dist-kernel
+sys-kernel/installkernel -efistub -systemd
+EOF
               echo "layout=none" > /etc/kernel/install.conf
+              export KERNEL_INSTALL_LAYOUT="none"
               export INSTALLKERNEL="true"
 
               emerge-webrsync
