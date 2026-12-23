@@ -152,7 +152,11 @@ jobs:
 
               if [ -n "$PKGS" ]; then
                 emerge --usepkgonly --onlydeps $PKGS || emerge --usepkg --onlydeps $PKGS
-                PKGDIR=/out emerge --buildpkg --usepkg --jobs=2 --load-average=4 $PKGS
+                if [ "${{ matrix.name }}" = "cosmic" ]; then
+                  PKGDIR=/out emerge --buildpkg --usepkg --jobs=2 --load-average=4 $PKGS
+                else
+                  PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                fi
               fi
             '
 
