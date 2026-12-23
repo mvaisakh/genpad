@@ -52,6 +52,10 @@ jobs:
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
+              mkdir -p /etc/portage/package.use
+              echo "sys-kernel/linux-firmware -initramfs -dist-kernel" >> /etc/portage/package.use/ci-overrides
+              export INSTALLKERNEL="true"
+
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
@@ -65,7 +69,7 @@ jobs:
 
               # Build base @world with znver2 + LTO (excludes heavy parallel matrix packages)
               emerge --buildpkg --usepkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
+                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
                 @world
 
               emaint binhost --fix
@@ -126,6 +130,10 @@ jobs:
             bash -euo pipefail -c '
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
+              mkdir -p /etc/portage/package.use
+              echo "sys-kernel/linux-firmware -initramfs -dist-kernel" >> /etc/portage/package.use/ci-overrides
+              export INSTALLKERNEL="true"
+
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
