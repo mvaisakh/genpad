@@ -117,6 +117,16 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
+      - name: Add swap space for cosmic LTO builds
+        if: matrix.name == 'cosmic'
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Download base binpkgs
         uses: actions/download-artifact@v4
         with:
@@ -148,6 +158,11 @@ jobs:
                 mkdir -p /etc/portage/savedconfig/sys-kernel
                 cp /kernel/genpad_defconfig /etc/portage/savedconfig/sys-kernel/vanilla-kernel
                 echo "sys-kernel/vanilla-kernel savedconfig" >> /etc/portage/package.use/zz-ci-overrides
+
+                if [ -d /kernel/patches ] && compgen -G "/kernel/patches/*.patch" > /dev/null; then
+                  mkdir -p /etc/portage/patches/sys-kernel/vanilla-kernel
+                  cp /kernel/patches/*.patch /etc/portage/patches/sys-kernel/vanilla-kernel/
+                fi
               fi
 
               emerge-webrsync
@@ -169,7 +184,9 @@ jobs:
               if [ -n "$PKGS" ]; then
                 emerge --usepkgonly --onlydeps $PKGS || emerge --usepkg --onlydeps $PKGS
                 if [ "${{ matrix.name }}" = "cosmic" ]; then
-                  PKGDIR=/out emerge --buildpkg --usepkg --jobs=2 --load-average=4 $PKGS
+                  export CARGO_BUILD_JOBS=2
+                  export MAKEOPTS="-j2"
+                  PKGDIR=/out emerge --buildpkg --usepkg --jobs=1 $PKGS
                 else
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 fi
