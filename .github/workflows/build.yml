@@ -65,6 +65,7 @@ jobs:
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
+              echo "FEATURES=\"\${FEATURES} -binpkg-request-signature\"" >> /etc/portage/make.conf
 
               emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
@@ -169,6 +170,7 @@ jobs:
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
+              echo "FEATURES=\"\${FEATURES} -binpkg-request-signature\"" >> /etc/portage/make.conf
 
               emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
