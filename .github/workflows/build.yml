@@ -36,6 +36,7 @@ jobs:
           mkdir -p "${{ github.workspace }}/binpkgs"
           gh release download \
             --repo "${{ github.repository }}" \
+            --pattern '*' \
             --dir "${{ github.workspace }}/binpkgs" \
             --clobber || true
         env:
