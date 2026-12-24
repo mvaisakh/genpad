@@ -117,8 +117,8 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
-      - name: Add swap space for cosmic LTO builds
-        if: matrix.name == 'cosmic'
+      - name: Add swap space LTO builds
+        if: matrix.name == 'cosmic' || matrix.name == 'kernel'
         run: |
           sudo swapoff -a || true
           sudo fallocate -l 16G /swapfile
