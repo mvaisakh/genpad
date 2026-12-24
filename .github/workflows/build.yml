@@ -53,13 +53,11 @@ jobs:
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
-              mkdir -p /etc/portage/package.use /etc/kernel
+              mkdir -p /etc/portage/package.use
               printf "%s\n" \
                 "sys-kernel/linux-firmware -initramfs -dist-kernel" \
                 "sys-kernel/installkernel -efistub -systemd" \
                 > /etc/portage/package.use/zz-ci-overrides
-              echo "layout=none" > /etc/kernel/install.conf
-              export KERNEL_INSTALL_LAYOUT="none"
               export INSTALLKERNEL="true"
 
               emerge-webrsync
@@ -137,14 +135,12 @@ jobs:
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
-              mkdir -p /etc/portage/package.use /etc/kernel
+              mkdir -p /etc/portage/package.use
               printf "%s\n" \
                 "sys-kernel/linux-firmware -initramfs -dist-kernel" \
                 "sys-kernel/installkernel -efistub -systemd" \
                 > /etc/portage/package.use/zz-ci-overrides
-              echo "layout=none" > /etc/kernel/install.conf
-              export KERNEL_INSTALL_LAYOUT="none"
-              export INSTALLKERNEL="true"
+              ln -sf /bin/true /usr/local/sbin/installkernel
 
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
