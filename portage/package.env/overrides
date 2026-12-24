@@ -1,2 +1,3 @@
 sys-libs/glibc no-lto.conf
 sys-devel/gcc no-lto.conf
+sys-kernel/vanilla-kernel kernel-clang.conf
