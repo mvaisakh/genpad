@@ -152,11 +152,11 @@ jobs:
                 fi
 
                 mkdir -p /etc/portage/env /etc/portage/package.env
-                cat > /etc/portage/env/clang-lto-kernel.conf <<EOF
-HOSTLD=ld.lld
-LD=ld.lld
-HOSTLDFLAGS="-Wl,-O2"
-EOF
+                printf "%s\n" \
+                  "HOSTLD=ld.lld" \
+                  "LD=ld.lld" \
+                  "HOSTLDFLAGS=\"-Wl,-O2\"" \
+                  > /etc/portage/env/clang-lto-kernel.conf
                 printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" >> /etc/portage/package.env
               fi
 
