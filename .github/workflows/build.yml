@@ -66,6 +66,7 @@ jobs:
                 --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust dev-lang/rust-bin sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
                 @world
 
+              emerge --buildpkg --oneshot sys-kernel/linux-firmware || true
               emaint binhost --fix
             '
 
@@ -149,6 +150,14 @@ jobs:
                   mkdir -p /etc/portage/patches/sys-kernel/vanilla-kernel
                   cp /kernel/patches/*.patch /etc/portage/patches/sys-kernel/vanilla-kernel/
                 fi
+
+                mkdir -p /etc/portage/env /etc/portage/package.env
+                cat > /etc/portage/env/clang-lto-kernel.conf <<EOF
+HOSTLD=ld.lld
+LD=ld.lld
+HOSTLDFLAGS="-Wl,-O2"
+EOF
+                printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" >> /etc/portage/package.env
               fi
 
               emerge-webrsync
@@ -168,15 +177,34 @@ jobs:
               fi
 
               if [ -n "$PKGS" ]; then
-                emerge --onlydeps --buildpkg --usepkg \
-                  --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust" \
-                  $PKGS
-                if [ "${{ matrix.name }}" = "cosmic" ]; then
-                  export CARGO_BUILD_JOBS=2
-                  export MAKEOPTS="-j2"
-                  PKGDIR=/out emerge --buildpkg --usepkg --jobs=1 $PKGS
-                else
+                if [ "${{ matrix.name }}" = "kernel" ]; then
+                  emerge --onlydeps --buildpkg --usepkg \
+                    --exclude="sys-devel/gcc dev-lang/rust" \
+                    $PKGS
+
+                  # Explicitly pull LLD + Clang for full Clang LTO kernel builds
+                  emerge --oneshot --usepkg --buildpkg --binpkg-respect-use=n \
+                    sys-devel/lld llvm-core/clang || \
+                    emerge --oneshot sys-devel/lld
+
+                  LD_LLD=$(command -v ld.lld || find /usr/lib/llvm -name ld.lld -type f 2>/dev/null | head -n1 || true)
+                  echo "Resolved ld.lld: ${LD_LLD:-MISSING}"
+                  test -n "$LD_LLD"
+                  "$LD_LLD" --version
+
+                  export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld.lld
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                else
+                  emerge --onlydeps --buildpkg --usepkg \
+                    --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust" \
+                    $PKGS
+                  if [ "${{ matrix.name }}" = "cosmic" ]; then
+                    export CARGO_BUILD_JOBS=2
+                    export MAKEOPTS="-j2"
+                    PKGDIR=/out emerge --buildpkg --usepkg --jobs=1 $PKGS
+                  else
+                    PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                  fi
                 fi
               fi
             '
