@@ -20,8 +20,6 @@ env:
 jobs:
   base:
     runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.build.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,27 +29,17 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
-      - name: Seed binpkg cache from previous release
+      - name: Build base @world
         run: |
           mkdir -p "${{ github.workspace }}/binpkgs"
-          gh release download \
-            --repo "${{ github.repository }}" \
-            --pattern '*' \
-            --dir "${{ github.workspace }}/binpkgs" \
-            --clobber || true
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Build base @world
-        id: build
-        run: |
-          BEFORE=$(find "${{ github.workspace }}/binpkgs" -name '*.gpkg.tar' | sort | sha256sum)
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
+              trap "tail -n 120 /var/tmp/portage/*/*/temp/build.log 2>/dev/null || true" ERR
+
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
@@ -65,28 +53,21 @@ jobs:
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
-              echo "FEATURES=\"\${FEATURES} -binpkg-request-signature\"" >> /etc/portage/make.conf
+              printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
+              emerge --info | grep -E "^(FEATURES|BINPKG_FORMAT)=" || true
 
-              emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
+              emerge --oneshot --noreplace app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
               emaint sync -r cosmic-overlay
 
-              # Pull prebuilt toolchain from Gentoo x86-64-v3 binhost
-              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
+              emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
-              # Build base @world with znver2 + LTO (excludes heavy parallel matrix packages)
-              emerge --buildpkg --usepkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
+              emerge --buildpkg -uDN --jobs=2 --load-average=4 \
+                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust dev-lang/rust-bin sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
                 @world
 
               emaint binhost --fix
             '
-          AFTER=$(find "${{ github.workspace }}/binpkgs" -name '*.gpkg.tar' | sort | sha256sum)
-          if [ "$BEFORE" != "$AFTER" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Upload base binpkgs
         uses: actions/upload-artifact@v4
@@ -119,8 +100,8 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
-      - name: Add swap space LTO builds
-        if: matrix.name == 'cosmic' || matrix.name == 'kernel'
+      - name: Add swap space for LTO builds
+        if: "${{ matrix.name == 'cosmic' || matrix.name == 'kernel' }}"
         run: |
           sudo swapoff -a || true
           sudo fallocate -l 16G /swapfile
@@ -138,6 +119,7 @@ jobs:
       - name: Build ${{ matrix.name }}
         run: |
           mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
+          rm -f "${{ github.workspace }}/binpkgs/Packages"
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/kernel:/kernel:ro" \
@@ -146,6 +128,8 @@ jobs:
             -v "${{ github.workspace }}/out-${{ matrix.name }}:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
+              trap "tail -n 120 /var/tmp/portage/*/*/temp/build.log 2>/dev/null || true" ERR
+
               cp -a /portage/* /etc/portage/
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
@@ -170,13 +154,12 @@ jobs:
               emerge-webrsync
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
-              echo "FEATURES=\"\${FEATURES} -binpkg-request-signature\"" >> /etc/portage/make.conf
+              printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
+              emerge --info | grep -E "^(FEATURES|BINPKG_FORMAT)=" || true
 
-              emerge --oneshot --noreplace --usepkg app-eselect/eselect-repository dev-vcs/git
+              emerge --oneshot --noreplace app-eselect/eselect-repository dev-vcs/git
               eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
               emaint sync -r cosmic-overlay
-
-              emerge --getbinpkgonly -u sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust || true
 
               if [ "${{ matrix.name }}" = "cosmic" ]; then
                 PKGS=$(grep "^cosmic-" /var/lib/portage/world | tr "\n" " ")
@@ -185,7 +168,9 @@ jobs:
               fi
 
               if [ -n "$PKGS" ]; then
-                emerge --usepkgonly --onlydeps $PKGS || emerge --usepkg --onlydeps $PKGS
+                emerge --onlydeps --buildpkg --usepkg \
+                  --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust" \
+                  $PKGS
                 if [ "${{ matrix.name }}" = "cosmic" ]; then
                   export CARGO_BUILD_JOBS=2
                   export MAKEOPTS="-j2"
