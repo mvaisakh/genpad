@@ -5,7 +5,6 @@ CXXFLAGS="${COMMON_FLAGS}"
 FCFLAGS="${COMMON_FLAGS}"
 FFLAGS="${COMMON_FLAGS}"
 RUSTFLAGS="-C target-cpu=znver2 -C opt-level=3"
-export RUSTFLAGS
 LDFLAGS="${LDFLAGS} -Wl,-O2 -Wl,--as-needed -fuse-ld=mold"
 
 EMERGE_DEFAULT_OPTS="--getbinpkgonly --with-bdeps=n"
