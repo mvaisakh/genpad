@@ -63,7 +63,7 @@ jobs:
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust dev-lang/rust-bin sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
                 @world
 
               emerge --buildpkg --oneshot sys-kernel/linux-firmware || true
@@ -120,7 +120,6 @@ jobs:
       - name: Build ${{ matrix.name }}
         run: |
           mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
-          rm -f "${{ github.workspace }}/binpkgs/Packages"
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/kernel:/kernel:ro" \
@@ -185,8 +184,8 @@ jobs:
 
                   # Explicitly pull LLD + Clang for full Clang LTO kernel builds
                   emerge --oneshot --usepkg --buildpkg --binpkg-respect-use=n \
-                    sys-devel/lld llvm-core/clang || \
-                    emerge --oneshot sys-devel/lld
+                    llvm-core/lld llvm-core/clang || \
+                    emerge --oneshot llvm-core/lld
 
                   LD_LLD=$(command -v ld.lld || find /usr/lib/llvm -name ld.lld -type f 2>/dev/null | head -n1 || true)
                   echo "Resolved ld.lld: ${LD_LLD:-MISSING}"
@@ -197,7 +196,7 @@ jobs:
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 else
                   emerge --onlydeps --buildpkg --usepkg \
-                    --exclude="sys-devel/gcc sys-devel/clang sys-devel/lld dev-lang/rust" \
+                    --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust" \
                     $PKGS
                   if [ "${{ matrix.name }}" = "cosmic" ]; then
                     export CARGO_BUILD_JOBS=2
@@ -236,6 +235,15 @@ jobs:
             "${STAGE3_IMAGE}" \
             emaint binhost --fix
 
+      - name: Stage flat release assets
+        run: |
+          rm -rf "${{ github.workspace }}/release-assets"
+          mkdir -p "${{ github.workspace }}/release-assets"
+          test -f "${{ github.workspace }}/artifacts/Packages"
+          cp "${{ github.workspace }}/artifacts/Packages" "${{ github.workspace }}/release-assets/Packages"
+          find "${{ github.workspace }}/artifacts" -name '*.gpkg.tar' -type f -exec cp -f {} "${{ github.workspace }}/release-assets/" \;
+          ls -la "${{ github.workspace }}/release-assets" | head -n 40
+
       - name: Generate dated tag
         id: tag
         run: echo "name=binhost-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
@@ -246,7 +254,7 @@ jobs:
           tag_name: ${{ steps.tag.outputs.name }}
           name: "GenPad Binhost (${{ steps.tag.outputs.name }})"
           make_latest: true
-          files: artifacts/**/*
+          files: release-assets/*
 
       - name: Prune old releases (keep last 3)
         env:
