@@ -1,1 +1,7 @@
-cosmic-base/* max-opt
+cosmic-base/cosmic-comp max-opt
+cosmic-base/cosmic-panel max-opt
+cosmic-base/cosmic-app-library -max-opt
+cosmic-base/cosmic-applets -max-opt
+cosmic-base/cosmic-files -max-opt
+cosmic-base/cosmic-term -max-opt
+cosmic-base/cosmic-edit -max-opt
