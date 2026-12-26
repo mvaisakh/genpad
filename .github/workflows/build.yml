@@ -152,9 +152,13 @@ jobs:
 
                 mkdir -p /etc/portage/env /etc/portage/package.env
                 printf "%s\n" \
-                  "HOSTLD=ld.lld" \
-                  "LD=ld.lld" \
-                  "HOSTLDFLAGS=\"-Wl,-O2\"" \
+                  "HOSTCC=\"x86_64-pc-linux-gnu-gcc\"" \
+                  "HOSTCXX=\"x86_64-pc-linux-gnu-g++\"" \
+                  "HOSTLD=\"ld\"" \
+                  "HOSTCFLAGS=\"-O2 -pipe -fno-lto\"" \
+                  "HOSTLDFLAGS=\"-Wl,-O2 -fno-lto\"" \
+                  "EXTRA_EMAKE=\"LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld\"" \
+                  "KCFLAGS=\"-march=znver2 -O3 -pipe\"" \
                   > /etc/portage/env/clang-lto-kernel.conf
                 printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" \
                   > /etc/portage/package.env/zz-clang-lto-kernel
@@ -192,11 +196,11 @@ jobs:
                   test -n "$LD_LLD"
                   "$LD_LLD" --version
 
-                  export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld.lld
+                  export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 else
                   emerge --onlydeps --buildpkg --usepkg \
-                    --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust" \
+                    --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   if [ "${{ matrix.name }}" = "cosmic" ]; then
                     export CARGO_BUILD_JOBS=2
