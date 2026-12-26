@@ -157,7 +157,8 @@ jobs:
                   "LD=ld.lld" \
                   "HOSTLDFLAGS=\"-Wl,-O2\"" \
                   > /etc/portage/env/clang-lto-kernel.conf
-                printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" >> /etc/portage/package.env
+                printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" \
+                  > /etc/portage/package.env/zz-clang-lto-kernel
               fi
 
               emerge-webrsync
