@@ -60,7 +60,7 @@ jobs:
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop gnome-base/gnome-light gnome-extra/gnome-browser-connector" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe" \
                 @world
 
               emerge --buildpkg --oneshot sys-kernel/linux-firmware || true
@@ -88,7 +88,7 @@ jobs:
           - name: telegram
             pkgs: net-im/telegram-desktop
           - name: gnome
-            pkgs: gnome-base/gnome-light gnome-extra/gnome-browser-connector
+            pkgs: gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe
     steps:
       - uses: actions/checkout@v4
 
