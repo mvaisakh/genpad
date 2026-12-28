@@ -6,6 +6,7 @@ on:
     paths:
       - 'portage/**'
       - 'kernel/**'
+      - 'overlay/**'
       - 'world'
       - '.github/workflows/build.yml'
   schedule:
@@ -56,14 +57,10 @@ jobs:
               printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
               emerge --info | grep -E "^(FEATURES|BINPKG_FORMAT)=" || true
 
-              emerge --oneshot --noreplace app-eselect/eselect-repository dev-vcs/git
-              eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
-              emaint sync -r cosmic-overlay
-
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop cosmic-base/*" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop gnome-base/gnome-light gnome-extra/gnome-browser-connector" \
                 @world
 
               emerge --buildpkg --oneshot sys-kernel/linux-firmware || true
@@ -85,13 +82,13 @@ jobs:
       matrix:
         include:
           - name: kernel
-            pkgs: sys-kernel/vanilla-kernel
+            pkgs: sys-kernel/mvaisakh-kernel
           - name: firefox
             pkgs: www-client/firefox
           - name: telegram
             pkgs: net-im/telegram-desktop
-          - name: cosmic
-            pkgs: cosmic-base/*
+          - name: gnome
+            pkgs: gnome-base/gnome-light gnome-extra/gnome-browser-connector
     steps:
       - uses: actions/checkout@v4
 
@@ -102,10 +99,14 @@ jobs:
           sudo apt-get clean
 
       - name: Add swap space for LTO builds
-        if: "${{ matrix.name == 'cosmic' || matrix.name == 'kernel' }}"
+        if: "${{ matrix.name == 'gnome' || matrix.name == 'kernel' }}"
         run: |
+          SWAP_SIZE="16G"
+          if [ "${{ matrix.name }}" = "gnome" ]; then
+            SWAP_SIZE="24G"
+          fi
           sudo swapoff -a || true
-          sudo fallocate -l 16G /swapfile
+          sudo fallocate -l "${SWAP_SIZE}" /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
@@ -121,8 +122,10 @@ jobs:
         run: |
           mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
           docker run --rm --privileged \
+            -e GENPAD_DEFCONFIG="/kernel/genpad_defconfig" \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/kernel:/kernel:ro" \
+            -v "${{ github.workspace }}/overlay:/var/db/repos/mvaisakh-overlay:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             -v "${{ github.workspace }}/out-${{ matrix.name }}:/out" \
@@ -141,14 +144,17 @@ jobs:
               ln -sf /bin/true /usr/local/sbin/installkernel
 
               if [ "${{ matrix.name }}" = "kernel" ]; then
-                mkdir -p /etc/portage/savedconfig/sys-kernel
-                cp /kernel/genpad_defconfig /etc/portage/savedconfig/sys-kernel/vanilla-kernel
-                echo "sys-kernel/vanilla-kernel savedconfig" >> /etc/portage/package.use/zz-ci-overrides
+                mkdir -p /etc/portage/repos.conf
+                printf "%s\n" \
+                  "[mvaisakh-overlay]" \
+                  "location = /var/db/repos/mvaisakh-overlay" \
+                  "auto-sync = no" \
+                  > /etc/portage/repos.conf/mvaisakh.conf
 
-                if [ -d /kernel/patches ] && compgen -G "/kernel/patches/*.patch" > /dev/null; then
-                  mkdir -p /etc/portage/patches/sys-kernel/vanilla-kernel
-                  cp /kernel/patches/*.patch /etc/portage/patches/sys-kernel/vanilla-kernel/
-                fi
+                mkdir -p /etc/portage/package.accept_keywords /etc/portage/savedconfig/sys-kernel
+                echo "sys-kernel/mvaisakh-kernel **" > /etc/portage/package.accept_keywords/mvaisakh
+                cp /kernel/genpad_defconfig /etc/portage/savedconfig/sys-kernel/mvaisakh-kernel
+                echo "sys-kernel/mvaisakh-kernel savedconfig" >> /etc/portage/package.use/zz-ci-overrides
 
                 mkdir -p /etc/portage/env /etc/portage/package.env
                 printf "%s\n" \
@@ -160,8 +166,23 @@ jobs:
                   "EXTRA_EMAKE=\"LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld\"" \
                   "KCFLAGS=\"-march=znver2 -O3 -pipe\"" \
                   > /etc/portage/env/clang-lto-kernel.conf
-                printf "sys-kernel/vanilla-kernel clang-lto-kernel.conf\n" \
+                printf "sys-kernel/mvaisakh-kernel clang-lto-kernel.conf\n" \
                   > /etc/portage/package.env/zz-clang-lto-kernel
+              fi
+
+              if [ "${{ matrix.name }}" = "gnome" ]; then
+                mkdir -p /etc/portage/env /etc/portage/package.env
+                printf "%s\n" \
+                  "CFLAGS=\"\${CFLAGS} -flto=auto\"" \
+                  "CXXFLAGS=\"\${CXXFLAGS} -flto=auto\"" \
+                  "LDFLAGS=\"\${LDFLAGS} -flto=auto\"" \
+                  > /etc/portage/env/gnome-lto.conf
+                printf "%s\n" \
+                  "gnome-base/* gnome-lto.conf" \
+                  "gnome-extra/* gnome-lto.conf" \
+                  "x11-wm/mutter gnome-lto.conf" \
+                  "gui-libs/gtk gnome-lto.conf" \
+                  > /etc/portage/package.env/zz-gnome-lto
               fi
 
               emerge-webrsync
@@ -170,15 +191,7 @@ jobs:
               printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
               emerge --info | grep -E "^(FEATURES|BINPKG_FORMAT)=" || true
 
-              emerge --oneshot --noreplace app-eselect/eselect-repository dev-vcs/git
-              eselect repository add cosmic-overlay git https://github.com/fsvm88/cosmic-overlay.git
-              emaint sync -r cosmic-overlay
-
-              if [ "${{ matrix.name }}" = "cosmic" ]; then
-                PKGS=$(grep "^cosmic-" /var/lib/portage/world | tr "\n" " ")
-              else
-                PKGS="${{ matrix.pkgs }}"
-              fi
+              PKGS="${{ matrix.pkgs }}"
 
               if [ -n "$PKGS" ]; then
                 if [ "${{ matrix.name }}" = "kernel" ]; then
@@ -186,7 +199,6 @@ jobs:
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
 
-                  # Explicitly pull LLD + Clang for full Clang LTO kernel builds
                   emerge --oneshot --usepkg --buildpkg --binpkg-respect-use=n \
                     llvm-core/lld llvm-core/clang || \
                     emerge --oneshot llvm-core/lld
@@ -198,17 +210,17 @@ jobs:
 
                   export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                elif [ "${{ matrix.name }}" = "gnome" ]; then
+                  emerge --onlydeps --buildpkg --usepkg \
+                    --exclude="sys-devel/gcc dev-lang/rust" \
+                    $PKGS
+                  export MAKEOPTS="-j2"
+                  PKGDIR=/out emerge --buildpkgonly --jobs=1 --load-average=4 $PKGS
                 else
                   emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
-                  if [ "${{ matrix.name }}" = "cosmic" ]; then
-                    export CARGO_BUILD_JOBS=2
-                    export MAKEOPTS="-j2"
-                    PKGDIR=/out emerge --buildpkg --usepkg --jobs=1 $PKGS
-                  else
-                    PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
-                  fi
+                  PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 fi
               fi
             '
