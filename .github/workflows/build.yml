@@ -60,10 +60,9 @@ jobs:
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel www-client/firefox net-im/telegram-desktop gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel sys-kernel/linux-firmware www-client/firefox net-im/telegram-desktop gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools" \
                 @world
 
-              emerge --buildpkg --oneshot sys-kernel/linux-firmware || true
               emaint binhost --fix
             '
 
@@ -87,8 +86,16 @@ jobs:
             pkgs: www-client/firefox
           - name: telegram
             pkgs: net-im/telegram-desktop
-          - name: gnome
-            pkgs: gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe
+          - name: gnome-core
+            pkgs: gnome-base/gnome gnome-extra/gnome-browser-connector
+          - name: gnome-apps
+            pkgs: gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe
+          - name: desktop-services
+            pkgs: net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon
+          - name: devtools
+            pkgs: app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools
+          - name: firmware
+            pkgs: sys-kernel/linux-firmware
     steps:
       - uses: actions/checkout@v4
 
@@ -99,10 +106,10 @@ jobs:
           sudo apt-get clean
 
       - name: Add swap space for LTO builds
-        if: "${{ matrix.name == 'gnome' || matrix.name == 'kernel' }}"
+        if: "${{ matrix.name == 'gnome-core' || matrix.name == 'gnome-apps' || matrix.name == 'kernel' }}"
         run: |
           SWAP_SIZE="16G"
-          if [ "${{ matrix.name }}" = "gnome" ]; then
+          if [ "${{ matrix.name }}" = "gnome-core" ]; then
             SWAP_SIZE="24G"
           fi
           sudo swapoff -a || true
@@ -170,7 +177,7 @@ jobs:
                   > /etc/portage/package.env/zz-clang-lto-kernel
               fi
 
-              if [ "${{ matrix.name }}" = "gnome" ]; then
+              if [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
                 mkdir -p /etc/portage/env /etc/portage/package.env
                 printf "%s\n" \
                   "CFLAGS=\"\${CFLAGS} -flto=auto\"" \
@@ -210,7 +217,7 @@ jobs:
 
                   export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
-                elif [ "${{ matrix.name }}" = "gnome" ]; then
+                elif [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
                   emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
