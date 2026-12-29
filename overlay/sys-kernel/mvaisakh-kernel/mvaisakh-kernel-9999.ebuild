@@ -5,6 +5,7 @@ inherit git-r3
 DESCRIPTION="Custom Linux kernel for GenPad"
 HOMEPAGE="https://www.kernel.org/"
 EGIT_REPO_URI="https://github.com/torvalds/linux.git"
+EGIT_CLONE_TYPE="shallow"
 
 LICENSE="GPL-2"
 SLOT="0"
