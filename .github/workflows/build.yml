@@ -287,6 +287,9 @@ jobs:
                   export MAKEOPTS="-j2"
                   PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=1 --load-average=4 $PKGS
                 else
+                  if [ "${{ matrix.name }}" = "blender" ]; then
+                    emerge --oneshot --usepkg dev-vcs/git
+                  fi
                   emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
