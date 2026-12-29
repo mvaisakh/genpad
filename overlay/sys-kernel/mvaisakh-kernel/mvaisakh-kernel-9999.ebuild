@@ -24,6 +24,7 @@ src_prepare() {
 
 src_configure() {
 	local make_args=(
+		ARCH=x86_64
 		O="${WORKDIR}/build"
 		LLVM="${LLVM:-1}"
 		LLVM_IAS="${LLVM_IAS:-1}"
@@ -38,6 +39,7 @@ src_configure() {
 
 src_compile() {
 	local make_args=(
+		ARCH=x86_64
 		O="${WORKDIR}/build"
 		LLVM="${LLVM:-1}"
 		LLVM_IAS="${LLVM_IAS:-1}"
@@ -49,6 +51,7 @@ src_compile() {
 
 src_install() {
 	local make_args=(
+		ARCH=x86_64
 		O="${WORKDIR}/build"
 		LLVM="${LLVM:-1}"
 		LLVM_IAS="${LLVM_IAS:-1}"
