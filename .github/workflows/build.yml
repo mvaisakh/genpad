@@ -114,7 +114,7 @@ jobs:
           - name: blender
             pkgs: media-gfx/blender
           - name: gnome-core
-            pkgs: gnome-base/gnome-light gnome-extra/gnome-browser-connector
+            pkgs: gnome-base/gnome-light gnome-base/gnome-shell x11-wm/mutter gnome-base/gdm gnome-base/gnome-control-center gnome-base/gnome-settings-daemon gnome-base/gnome-session gnome-base/nautilus gnome-extra/gnome-browser-connector
           - name: gnome-apps
             pkgs: gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor app-text/papers media-gfx/loupe media-video/vlc
           - name: desktop-services
