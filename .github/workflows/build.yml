@@ -134,6 +134,16 @@ jobs:
           name: binpkgs-base
           path: ${{ github.workspace }}/binpkgs
 
+      - name: Restore cached ${{ matrix.name }} binpkgs
+        if: "${{ matrix.name != 'kernel' }}"
+        uses: actions/cache@v4
+        with:
+          path: out-${{ matrix.name }}
+          key: binpkgs-${{ matrix.name }}-${{ hashFiles('portage/**', 'world') }}-${{ github.run_id }}
+          restore-keys: |
+            binpkgs-${{ matrix.name }}-${{ hashFiles('portage/**', 'world') }}-
+            binpkgs-${{ matrix.name }}-
+
       - name: Build ${{ matrix.name }}
         run: |
           mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
@@ -231,12 +241,12 @@ jobs:
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   export MAKEOPTS="-j2"
-                  PKGDIR=/out emerge --buildpkgonly --jobs=1 --load-average=4 $PKGS
+                  PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=1 --load-average=4 $PKGS
                 else
                   emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
-                  PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                  PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=2 --load-average=4 $PKGS
                 fi
               fi
             '
