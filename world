@@ -6,9 +6,10 @@ app-misc/screenfetch
 app-shells/gentoo-zsh-completions
 app-shells/zsh
 app-shells/zsh-completions
+app-text/papers
 dev-util/vulkan-tools
 dev-vcs/git
-gnome-base/gnome
+gnome-base/gnome-light
 gnome-extra/gnome-browser-connector
 gnome-extra/gnome-calculator
 gnome-extra/gnome-clocks
@@ -16,6 +17,7 @@ gnome-extra/gnome-system-monitor
 gnome-extra/gnome-tweaks
 media-gfx/blender
 media-gfx/loupe
+media-video/vlc
 net-im/telegram-desktop
 net-misc/chrony
 net-misc/dhcpcd
