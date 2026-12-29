@@ -83,6 +83,7 @@ jobs:
           retention-days: 1
 
   heavy:
+    name: ${{ matrix.name }}
     needs: base
     runs-on: ubuntu-latest
     strategy:
