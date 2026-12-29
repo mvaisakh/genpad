@@ -278,15 +278,16 @@ jobs:
                   "$LD_LLD" --version
 
                   export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
+                  chown -R portage:portage /var/cache/distfiles/git3-src
                   PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 elif [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
-                  emerge --onlydeps --buildpkg --usepkg --binpkg-respect-use=n \
+                  emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   export MAKEOPTS="-j2"
                   PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=1 --load-average=4 $PKGS
                 else
-                  emerge --onlydeps --buildpkg --usepkg --binpkg-respect-use=n \
+                  emerge --onlydeps --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=2 --load-average=4 $PKGS
