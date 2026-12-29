@@ -30,6 +30,18 @@ jobs:
           sudo apt-get purge -y '^dotnet-.*' '^llvm-.*' 'php.*' 'google-cloud-sdk' || true
           sudo apt-get clean
 
+      - name: Get current date
+        id: date
+        run: echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached Gentoo repo
+        uses: actions/cache@v4
+        with:
+          path: gentoo-repo
+          key: gentoo-repo-${{ steps.date.outputs.today }}
+          restore-keys: |
+            gentoo-repo-
+
       - name: Restore cached base binpkgs
         uses: actions/cache@v4
         with:
@@ -41,11 +53,12 @@ jobs:
 
       - name: Build base @world
         run: |
-          mkdir -p "${{ github.workspace }}/binpkgs"
+          mkdir -p "${{ github.workspace }}/binpkgs" "${{ github.workspace }}/gentoo-repo"
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
+            -v "${{ github.workspace }}/gentoo-repo:/var/db/repos/gentoo" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
               trap "tail -n 120 /var/tmp/portage/*/*/temp/build.log 2>/dev/null || true" ERR
@@ -60,7 +73,9 @@ jobs:
                 > /etc/portage/package.use/zz-ci-overrides
               export INSTALLKERNEL="true"
 
-              emerge-webrsync
+              if [ ! -f /var/db/repos/gentoo/metadata/timestamp.chk ]; then
+                emerge-webrsync
+              fi
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
               printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
@@ -137,6 +152,27 @@ jobs:
           name: binpkgs-base
           path: ${{ github.workspace }}/binpkgs
 
+      - name: Get current date
+        id: date
+        run: echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached Gentoo repo
+        uses: actions/cache@v4
+        with:
+          path: gentoo-repo
+          key: gentoo-repo-${{ steps.date.outputs.today }}
+          restore-keys: |
+            gentoo-repo-
+
+      - name: Restore cached kernel git mirror
+        if: "${{ matrix.name == 'kernel' }}"
+        uses: actions/cache@v4
+        with:
+          path: git3-src
+          key: git3-kernel-${{ github.run_id }}
+          restore-keys: |
+            git3-kernel-
+
       - name: Restore cached ${{ matrix.name }} binpkgs
         if: "${{ matrix.name != 'kernel' }}"
         uses: actions/cache@v4
@@ -149,7 +185,7 @@ jobs:
 
       - name: Build ${{ matrix.name }}
         run: |
-          mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}"
+          mkdir -p "${{ github.workspace }}/out-${{ matrix.name }}" "${{ github.workspace }}/gentoo-repo" "${{ github.workspace }}/git3-src"
           docker run --rm --privileged \
             -e GENPAD_DEFCONFIG="/kernel/genpad_defconfig" \
             -v "${{ github.workspace }}/portage:/portage:ro" \
@@ -157,6 +193,8 @@ jobs:
             -v "${{ github.workspace }}/overlay:/var/db/repos/mvaisakh-overlay:ro" \
             -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
+            -v "${{ github.workspace }}/gentoo-repo:/var/db/repos/gentoo" \
+            -v "${{ github.workspace }}/git3-src:/var/cache/distfiles/git3-src" \
             -v "${{ github.workspace }}/out-${{ matrix.name }}:/out" \
             "${STAGE3_IMAGE}" \
             bash -euo pipefail -c '
@@ -214,7 +252,9 @@ jobs:
                   > /etc/portage/package.env/zz-gnome-lto
               fi
 
-              emerge-webrsync
+              if [ ! -f /var/db/repos/gentoo/metadata/timestamp.chk ]; then
+                emerge-webrsync
+              fi
               eselect profile set default/linux/amd64/23.0/desktop/systemd
               getuto
               printf "\nFEATURES=\"\${FEATURES} -binpkg-request-signature\"\n" >> /etc/portage/make.conf
