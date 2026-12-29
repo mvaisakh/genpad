@@ -69,7 +69,7 @@ jobs:
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg --usepkg --binpkg-changed-deps=y -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel sys-kernel/linux-firmware www-client/firefox net-im/telegram-desktop gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel sys-kernel/linux-firmware www-client/firefox net-im/telegram-desktop media-gfx/blender gnome-base/gnome gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor media-gfx/loupe net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools" \
                 @world
 
               emaint binhost --fix
@@ -95,6 +95,8 @@ jobs:
             pkgs: www-client/firefox
           - name: telegram
             pkgs: net-im/telegram-desktop
+          - name: blender
+            pkgs: media-gfx/blender
           - name: gnome-core
             pkgs: gnome-base/gnome gnome-extra/gnome-browser-connector
           - name: gnome-apps
