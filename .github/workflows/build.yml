@@ -56,7 +56,7 @@ jobs:
           mkdir -p "${{ github.workspace }}/binpkgs" "${{ github.workspace }}/gentoo-repo"
           docker run --rm --privileged \
             -v "${{ github.workspace }}/portage:/portage:ro" \
-            -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
+            -v "${{ github.workspace }}/world:/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             -v "${{ github.workspace }}/gentoo-repo:/var/db/repos/gentoo" \
             "${STAGE3_IMAGE}" \
@@ -64,6 +64,7 @@ jobs:
               trap "tail -n 120 /var/tmp/portage/*/*/temp/build.log 2>/dev/null || true" ERR
 
               cp -a /portage/* /etc/portage/
+              cp /world /var/lib/portage/world
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
               mkdir -p /etc/portage/package.use
@@ -191,7 +192,7 @@ jobs:
             -v "${{ github.workspace }}/portage:/portage:ro" \
             -v "${{ github.workspace }}/kernel:/kernel:ro" \
             -v "${{ github.workspace }}/overlay:/var/db/repos/mvaisakh-overlay:ro" \
-            -v "${{ github.workspace }}/world:/var/lib/portage/world:ro" \
+            -v "${{ github.workspace }}/world:/world:ro" \
             -v "${{ github.workspace }}/binpkgs:/var/cache/binpkgs" \
             -v "${{ github.workspace }}/gentoo-repo:/var/db/repos/gentoo" \
             -v "${{ github.workspace }}/git3-src:/var/cache/distfiles/git3-src" \
@@ -201,6 +202,7 @@ jobs:
               trap "tail -n 120 /var/tmp/portage/*/*/temp/build.log 2>/dev/null || true" ERR
 
               cp -a /portage/* /etc/portage/
+              cp /world /var/lib/portage/world
               rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
               mkdir -p /etc/portage/package.use
@@ -264,7 +266,7 @@ jobs:
 
               if [ -n "$PKGS" ]; then
                 if [ "${{ matrix.name }}" = "kernel" ]; then
-                  emerge --onlydeps --buildpkg --usepkg \
+                  emerge --onlydeps --oneshot --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
 
@@ -279,21 +281,21 @@ jobs:
 
                   export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
                   chown -R portage:portage /var/cache/distfiles/git3-src
-                  PKGDIR=/out emerge --buildpkgonly --jobs=2 --load-average=4 $PKGS
+                  PKGDIR=/out emerge --oneshot --buildpkgonly --jobs=2 --load-average=4 $PKGS
                 elif [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
-                  emerge --onlydeps --buildpkg --usepkg \
+                  emerge --onlydeps --oneshot --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   export MAKEOPTS="-j2"
-                  PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=1 --load-average=4 $PKGS
+                  PKGDIR=/out emerge --oneshot --buildpkg --jobs=1 --load-average=4 $PKGS
                 else
                   if [ "${{ matrix.name }}" = "blender" ]; then
                     emerge --oneshot --usepkg dev-vcs/git
                   fi
-                  emerge --onlydeps --buildpkg --usepkg \
+                  emerge --onlydeps --oneshot --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
-                  PKGDIR=/out emerge --buildpkg --usepkg --binpkg-changed-deps=y --jobs=2 --load-average=4 $PKGS
+                  PKGDIR=/out emerge --oneshot --buildpkg --usepkg --binpkg-changed-deps=y --jobs=2 --load-average=4 $PKGS
                 fi
               fi
             '
