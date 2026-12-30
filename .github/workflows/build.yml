@@ -65,7 +65,7 @@ jobs:
 
               cp -a /portage/* /etc/portage/
               cp /world /var/lib/portage/world
-              rm -f /etc/portage/binrepos.conf/binhosts.conf
+              rm -rf /etc/portage/binrepos.conf/*
               rm -f /etc/kernel/install.conf
               mkdir -p /etc/portage/package.use
               printf "%s\n" \
@@ -85,7 +85,7 @@ jobs:
               emerge --oneshot --usepkg --binpkg-respect-use=n dev-lang/rust-bin || true
 
               emerge --buildpkg --usepkg --binpkg-changed-deps=y -uDN --jobs=2 --load-average=4 \
-                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel sys-kernel/linux-firmware www-client/firefox net-im/telegram-desktop media-gfx/blender gnome-base/gnome-light gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor app-text/papers media-gfx/loupe media-video/vlc net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools" \
+                --exclude="sys-devel/gcc llvm-core/clang llvm-core/lld dev-lang/rust dev-lang/rust-bin sys-kernel/mvaisakh-kernel sys-kernel/vanilla-kernel sys-kernel/gentoo-kernel sys-kernel/gentoo-kernel-bin virtual/dist-kernel sys-kernel/linux-firmware www-client/firefox net-im/telegram-desktop media-gfx/blender gnome-base/gnome-light gnome-base/gnome-shell x11-wm/mutter gnome-base/gdm gnome-base/gnome-control-center gnome-base/gnome-settings-daemon gnome-base/gnome-session gnome-base/nautilus gnome-extra/gnome-browser-connector gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor app-text/papers media-gfx/loupe media-video/vlc net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon app-editors/vscode dev-vcs/git app-shells/zsh sys-fs/btrfs-progs x11-apps/mesa-progs dev-util/vulkan-tools" \
                 @world
 
               emaint binhost --fix
@@ -114,10 +114,20 @@ jobs:
             pkgs: net-im/telegram-desktop
           - name: blender
             pkgs: media-gfx/blender
-          - name: gnome-core
-            pkgs: gnome-base/gnome-light gnome-base/gnome-shell x11-wm/mutter gnome-base/gdm gnome-base/gnome-control-center gnome-base/gnome-settings-daemon gnome-base/gnome-session gnome-base/nautilus gnome-extra/gnome-browser-connector
-          - name: gnome-apps
-            pkgs: gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor app-editors/gnome-text-editor app-text/papers media-gfx/loupe media-video/vlc
+          - name: gnome-mutter
+            pkgs: x11-wm/mutter
+          - name: gnome-shell
+            pkgs: gnome-base/gnome-shell gnome-extra/gnome-browser-connector
+          - name: gnome-session
+            pkgs: gnome-base/gnome-session gnome-base/gnome-settings-daemon gnome-base/gdm
+          - name: gnome-control
+            pkgs: gnome-base/gnome-control-center gnome-base/gnome-light
+          - name: gnome-nautilus
+            pkgs: gnome-base/nautilus media-gfx/loupe
+          - name: gnome-apps-1
+            pkgs: gnome-extra/gnome-tweaks gnome-extra/gnome-calculator gnome-extra/gnome-clocks gnome-extra/gnome-system-monitor
+          - name: gnome-apps-2
+            pkgs: app-editors/gnome-text-editor app-text/papers media-video/vlc
           - name: desktop-services
             pkgs: net-misc/networkmanager sys-apps/fwupd sys-auth/fprintd sys-power/power-profiles-daemon
           - name: devtools
@@ -134,10 +144,10 @@ jobs:
           sudo apt-get clean
 
       - name: Add swap space for LTO builds
-        if: "${{ matrix.name == 'gnome-core' || matrix.name == 'gnome-apps' || matrix.name == 'kernel' }}"
+        if: "${{ startsWith(matrix.name, 'gnome-') || matrix.name == 'kernel' }}"
         run: |
           SWAP_SIZE="16G"
-          if [ "${{ matrix.name }}" = "gnome-core" ]; then
+          if [ "${{ matrix.name }}" = "gnome-mutter" ] || [ "${{ matrix.name }}" = "gnome-shell" ]; then
             SWAP_SIZE="24G"
           fi
           sudo swapoff -a || true
@@ -203,7 +213,7 @@ jobs:
 
               cp -a /portage/* /etc/portage/
               cp /world /var/lib/portage/world
-              rm -f /etc/portage/binrepos.conf/binhosts.conf
+              rm -rf /etc/portage/binrepos.conf/*
               rm -f /etc/kernel/install.conf
               mkdir -p /etc/portage/package.use
               printf "%s\n" \
@@ -239,18 +249,19 @@ jobs:
                   > /etc/portage/package.env/zz-clang-lto-kernel
               fi
 
-              if [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
+              if [[ "${{ matrix.name }}" == gnome-* ]]; then
                 mkdir -p /etc/portage/env /etc/portage/package.env
                 printf "%s\n" \
-                  "CFLAGS=\"\${CFLAGS} -flto=auto\"" \
-                  "CXXFLAGS=\"\${CXXFLAGS} -flto=auto\"" \
-                  "LDFLAGS=\"\${LDFLAGS} -flto=auto\"" \
+                  "CFLAGS=\"-march=znver2 -O3 -pipe -flto=auto\"" \
+                  "CXXFLAGS=\"-march=znver2 -O3 -pipe -flto=auto\"" \
+                  "LDFLAGS=\"\${LDFLAGS} -march=znver2 -O3 -flto=auto\"" \
                   > /etc/portage/env/gnome-lto.conf
                 printf "%s\n" \
                   "gnome-base/* gnome-lto.conf" \
                   "gnome-extra/* gnome-lto.conf" \
                   "x11-wm/mutter gnome-lto.conf" \
                   "gui-libs/gtk gnome-lto.conf" \
+                  "media-gfx/loupe gnome-lto.conf" \
                   > /etc/portage/package.env/zz-gnome-lto
               fi
 
@@ -282,12 +293,13 @@ jobs:
                   export LLVM=1 LLVM_IAS=1 LD=ld.lld HOSTLD=ld
                   chown -R portage:portage /var/cache/distfiles/git3-src
                   PKGDIR=/out emerge --oneshot --buildpkgonly --jobs=2 --load-average=4 $PKGS
-                elif [ "${{ matrix.name }}" = "gnome-core" ] || [ "${{ matrix.name }}" = "gnome-apps" ]; then
+                elif [[ "${{ matrix.name }}" == gnome-* ]]; then
                   emerge --onlydeps --oneshot --buildpkg --usepkg \
                     --exclude="sys-devel/gcc dev-lang/rust" \
                     $PKGS
                   export MAKEOPTS="-j2"
-                  PKGDIR=/out emerge --oneshot --buildpkg --jobs=1 --load-average=4 $PKGS
+                  export FEATURES="${FEATURES} -getbinpkg"
+                  PKGDIR=/out emerge --oneshot --buildpkgonly --jobs=1 --load-average=4 $PKGS
                 else
                   if [ "${{ matrix.name }}" = "blender" ]; then
                     emerge --oneshot --usepkg dev-vcs/git
@@ -297,6 +309,15 @@ jobs:
                     $PKGS
                   PKGDIR=/out emerge --oneshot --buildpkg --usepkg --binpkg-changed-deps=y --jobs=2 --load-average=4 $PKGS
                 fi
+
+                echo "=== /out gpkg inventory ==="
+                find /out -name '*.gpkg.tar' -printf "%TY-%Tm-%Td %TH:%TM:%TS %s %p\n" | sort
+                for atom in $PKGS; do
+                  pkg="${atom#*/}"
+                  if ! find /out -name "${pkg}-*.gpkg.tar" -print -quit | grep -q .; then
+                    echo "MISSING BINPKG FOR: $atom"
+                  fi
+                done
               fi
             '
 
@@ -334,6 +355,7 @@ jobs:
           cp "${{ github.workspace }}/artifacts/Packages" "${{ github.workspace }}/release-assets/Packages"
           find "${{ github.workspace }}/artifacts" -name '*.gpkg.tar' -type f -exec cp -f {} "${{ github.workspace }}/release-assets/" \;
           ls -la "${{ github.workspace }}/release-assets" | head -n 40
+          ls -la "${{ github.workspace }}/release-assets" | grep -E 'gnome|mutter|nautilus|Packages' || true
 
       - name: Generate dated tag
         id: tag
