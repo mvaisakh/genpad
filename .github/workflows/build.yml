@@ -213,7 +213,7 @@ jobs:
 
               cp -a /portage/* /etc/portage/
               cp /world /var/lib/portage/world
-              rm -rf /etc/portage/binrepos.conf/*
+              rm -f /etc/portage/binrepos.conf/binhosts.conf
               rm -f /etc/kernel/install.conf
               mkdir -p /etc/portage/package.use
               printf "%s\n" \
